@@ -1,5 +1,5 @@
 // Tally service worker: lets the app open with no signal.
-const SHELL = 'tally-shell-v18';
+const SHELL = 'tally-shell-v19';
 const MEDIA = 'tally-media-v1';
 const FILES = ['./', 'index.html', 'app.js', 'games.js', 'party.js', 'rules.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

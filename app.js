@@ -2,6 +2,8 @@
 // Everything is saved on the phone (localStorage) after every tap.
 (function () {
   'use strict';
+  // Which version this phone is running (keep in step with SHELL in sw.js).
+  const APP_VERSION = 19;
 
   const COLORS = ['#d6453c', '#2f6fdb', '#18936a', '#d4961b', '#8b4fd0', '#e0679a', '#0e9aa7', '#7a5a3a', '#5c6b7a', '#ef7d2b', '#3d9e3d', '#b8336a'];
   const KEY = 'tally.v1';
@@ -220,7 +222,6 @@
     const app = $('#app');
     const fn = { home: vHome, games: vGames, setup: vSetup, play: vPlay, history: vHistory, past: vPast, stats: vStats, settings: vSettings, custom: vCustom, player: vPlayer }[V.name] || vHome;
     app.innerHTML = fn();
-    if (V.name === 'settings') showVersion();
     document.body.classList.toggle('playing', V.name === 'play');
     wake(V.name === 'play');
     if (V.after) { const f = V.after; V.after = null; f(); }
@@ -1007,7 +1008,7 @@
       <p class="muted small">Scores live on this phone. Save a backup file before switching phones.</p>
       <div class="two"><button class="btn" data-act="export">Save backup</button><label class="btn" for="imp">Restore backup</label></div>
       <input id="imp" type="file" accept=".json,application/json" hidden>
-      <p class="muted small center">Tally · ${TALLY_GAMES.filter(g => !g.hidden).length} games built in · no ads, no account<span id="appver"></span></p>
+      <p class="muted small center">Tally · ${TALLY_GAMES.filter(g => !g.hidden).length} games built in · no ads, no account · version ${APP_VERSION} · <a href="check.html">check for updates</a></p>
     </main>`;
   }
 
@@ -1570,11 +1571,6 @@
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
       addEventListener('pageshow', check); addEventListener('focus', check);
     }).catch(() => { });
-  }
-  // Show which version this phone is running, at the bottom of Settings.
-  function showVersion() {
-    const el = $('#appver'); if (!el || !window.caches) return;
-    caches.keys().then(ks => { const n = Math.max(0, ...ks.map(k => +(/^tally-shell-v(\d+)$/.exec(k) || [])[1] || 0)); if (n && $('#appver')) $('#appver').textContent = ' · version ' + n; }).catch(() => { });
   }
   window.__tally = { compute, get S() { return S; } };
 })();
