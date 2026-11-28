@@ -699,7 +699,7 @@
       celebrated.add(key);
       const w0 = W[0], score = r.totals[w0.id];
       const line = c.n + ' · ' + (c.s === 'wins' ? plural(score, 'win') : fmt(score) + ' ' + (c.s === 'counter' ? (c.unit || 'points') : 'points'));
-      TallyParty.celebrate({ names: W.map(s => s.name), colors: W.map(s => s.color), line, sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false, onDone: () => showResults() });
+      TallyParty.celebrate({ names: W.map(s => s.name), colors: W.map(s => s.color), line, sound: S.settings.partySound !== false, onDone: () => showResults() });
       return;
     }
     showResults();
@@ -975,7 +975,6 @@
       <div class="opt"><span>Keep the screen on while playing</span><button class="tog ${S.settings.awake ? 'on' : ''}" data-act="awake" aria-label="Keep screen on"><i></i></button></div>
       <div class="opt"><span>Winner celebration</span><button class="tog ${S.settings.party !== false ? 'on' : ''}" data-act="party" aria-label="Winner celebration"><i></i></button></div>
       <div class="opt"><span>Cheering sounds</span><button class="tog ${S.settings.partySound !== false ? 'on' : ''}" data-act="partysound" aria-label="Cheering sounds"><i></i></button></div>
-      <div class="opt"><span>Announcer says the winner's name</span><button class="tog ${S.settings.partyVoice !== false ? 'on' : ''}" data-act="partyvoice" aria-label="Announcer voice"><i></i></button></div>
       <button class="btn ghost" data-act="partytest">🎉 Try the celebration</button>
       <div class="lbl">Backup</div>
       <p class="muted small">Scores live on this phone. Save a backup file before switching phones.</p>
@@ -1330,8 +1329,7 @@
       case 'awake': S.settings.awake = !S.settings.awake; save(); render(); break;
       case 'party': S.settings.party = S.settings.party === false; save(); render(); break;
       case 'partysound': S.settings.partySound = S.settings.partySound === false; save(); render(); break;
-      case 'partyvoice': S.settings.partyVoice = S.settings.partyVoice === false; save(); render(); break;
-      case 'partytest': { const p = S.players[0] || { name: 'You', color: '#d4961b' }; TallyParty.celebrate({ names: [p.name], colors: [p.color], line: 'This is what winning looks like', sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false }); break; }
+      case 'partytest': { const p = S.players[0] || { name: 'You', color: '#d4961b' }; TallyParty.celebrate({ names: [p.name], colors: [p.color], line: 'This is what winning looks like', sound: S.settings.partySound !== false }); break; }
       case 'export': exportBackup(); break;
       case 'newcustom': draft = newDraft(el.dataset.name); draft.from = V.name === 'home' ? 'home' : 'games'; go('custom'); break;
       case 'cstyle': readDraft();
