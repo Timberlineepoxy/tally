@@ -30,29 +30,36 @@
   let voiceReady = false;
 
   // The announcer: the phone's built-in voice says "Vinny wins!", pitched up and excited.
-  function pickVoice() {
-    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  function allVoices() { return (window.speechSynthesis && speechSynthesis.getVoices()) || []; }
+  function pickVoice(name) {
+    const vs = allVoices();
+    if (name) { const v = vs.find(x => x.name === name); if (v) return v; }
     const en = vs.filter(v => /^en[-_]/i.test(v.lang));
     const fav = ['Aaron', 'Fred', 'Samantha', 'Google US English', 'Microsoft Guy', 'Microsoft Mark', 'Microsoft Zira', 'Alex'];
     for (const n of fav) { const v = en.find(x => x.name.indexOf(n) === 0); if (v) return v; }
     return en.find(v => /en[-_]US/i.test(v.lang)) || en[0] || null;
   }
-  function announce(names) {
+  // vo: { name: voice to use ('' = automatic), rate: speed x1, pitch: pitch x1 }
+  function announce(names, vo) {
     if (!window.speechSynthesis) return;
+    vo = vo || {};
+    const rm = +vo.rate || 1, pm = +vo.pitch || 1;
     try {
       speechSynthesis.cancel();
       const who = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+      const v = pickVoice(vo.name);
       const say = (text, rate, pitch) => {
         const u = new SpeechSynthesisUtterance(text);
-        const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-        u.volume = 1; u.rate = rate; u.pitch = pitch; speechSynthesis.speak(u);
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+        u.volume = 1; u.rate = Math.min(2, Math.max(.3, rate * rm)); u.pitch = Math.min(2, Math.max(0, pitch * pm)); speechSynthesis.speak(u);
       };
       // Game-show style: a slow, deep build-up, a beat of silence, then the name.
       say(names.length > 1 ? 'And the winners are...' : 'And the winner is...', 0.85, 0.8);
       say(who + '!', 0.8, 1.0);
     } catch (e) {}
   }
-  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
+  let onVoices = null;
+  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { if (onVoices) onVoices(); }; }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
 
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -143,7 +150,7 @@
       if (ctx) { const t = ctx.currentTime + .05; fanfare(t); applause(t + 1, 4.5); }
     }
     // The announcer comes in on the big final chord of the fanfare.
-    if (opt.voice !== false) voiceTimer = setTimeout(() => announce(opt.names), sound && ctx ? 800 : 300);
+    if (opt.voice !== false) voiceTimer = setTimeout(() => announce(opt.names, opt.voiceOpts), sound && ctx ? 800 : 300);
     if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
 
     alive = true;
@@ -199,5 +206,6 @@
   }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-  window.TallyParty = { celebrate, stop, unlock };
+  window.TallyParty = { celebrate, stop, unlock, announce, voices: allVoices, chosenVoice: n => { const v = pickVoice(n); return v ? v.name : ''; },
+    onVoices: f => { onVoices = f; }, hush: () => { try { speechSynthesis.cancel(); } catch (e) {} } };
 })();

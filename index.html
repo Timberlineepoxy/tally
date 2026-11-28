@@ -323,6 +323,14 @@ table.stats{width:100%;border-collapse:collapse;font-size:14px;font-variant-nume
 .rnote b{display:block}
 .rlink{display:block;margin-top:10px;color:var(--atext);font-weight:700}
 .st.rb{background:transparent;padding:3px 2px}
+/* announcer voice */
+.voicebox{display:flex;flex-direction:column;gap:12px;padding:12px;margin:4px 0 6px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.vrow{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}
+.vrow span{display:flex;justify-content:space-between}
+.vrow b{color:var(--muted);font-weight:700}
+.vrow select{width:100%}
+.vrow input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.voicebox p{margin:0}
 /* winner celebration */
 #party{position:fixed;inset:0;z-index:40;background:radial-gradient(circle at 50% 45%,rgba(46,32,96,.86),rgba(5,6,14,.95));display:grid;place-items:center;animation:fade .3s;cursor:pointer}
 #party canvas{position:absolute;inset:0;pointer-events:none}

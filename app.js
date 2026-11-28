@@ -699,7 +699,7 @@
       celebrated.add(key);
       const w0 = W[0], score = r.totals[w0.id];
       const line = c.n + ' · ' + (c.s === 'wins' ? plural(score, 'win') : fmt(score) + ' ' + (c.s === 'counter' ? (c.unit || 'points') : 'points'));
-      TallyParty.celebrate({ names: W.map(s => s.name), colors: W.map(s => s.color), line, sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false, onDone: () => showResults() });
+      TallyParty.celebrate({ names: W.map(s => s.name), colors: W.map(s => s.color), line, sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false, voiceOpts: voiceOpts(), onDone: () => showResults() });
       return;
     }
     showResults();
@@ -964,6 +964,30 @@
   }
 
   // ───────── SETTINGS ─────────
+  // The announcer's voice: any voice the phone has, plus speed and pitch.
+  function voiceOpts() { return { name: S.settings.voiceName || '', rate: S.settings.voiceRate || 1, pitch: S.settings.voicePitch || 1 }; }
+  function voicePanel() {
+    const P = window.TallyParty; if (!P || !window.speechSynthesis) return '<p class="muted small">This phone can not speak in web apps, so the announcer is off.</p>';
+    const vs = P.voices().slice().sort((a, b) => a.name.localeCompare(b.name));
+    const en = vs.filter(v => /^en[-_]/i.test(v.lang)), other = vs.filter(v => !/^en[-_]/i.test(v.lang));
+    const cur = S.settings.voiceName || '', auto = P.chosenVoice('');
+    const o = v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${/^en[-_]/i.test(v.lang) ? ' (' + esc(v.lang.slice(3)) + ')' : ' (' + esc(v.lang) + ')'}</option>`;
+    const pct = x => Math.round((x || 1) * 100) + '%';
+    return `<div class="voicebox">
+      <label class="vrow"><span>Voice</span>
+        <select id="vvoice" class="search"><option value="" ${cur ? '' : 'selected'}>Automatic${auto ? ' · ' + esc(auto) : ''}</option>
+          ${en.length ? `<optgroup label="English">${en.map(o).join('')}</optgroup>` : ''}
+          ${other.length ? `<optgroup label="Other languages">${other.map(o).join('')}</optgroup>` : ''}
+        </select></label>
+      <label class="vrow"><span>Speed <b id="vratev">${pct(S.settings.voiceRate)}</b></span>
+        <input id="vrate" type="range" min="0.5" max="1.6" step="0.05" value="${S.settings.voiceRate || 1}"></label>
+      <label class="vrow"><span>Pitch <b id="vpitchv">${pct(S.settings.voicePitch)}</b></span>
+        <input id="vpitch" type="range" min="0.5" max="1.6" step="0.05" value="${S.settings.voicePitch || 1}"></label>
+      <div class="two"><button class="btn" data-act="voicetest">▶ Hear it</button><button class="btn ghost" data-act="voicereset">Reset voice</button></div>
+      <p class="muted small">${vs.length} voices on this phone. Some are silly ones, so try a few! On iPhone you can download more under Settings › Accessibility › Spoken Content › Voices. Some downloaded ones show up here after you reopen Tally.</p>
+    </div>`;
+  }
+  function testVoice() { const p = S.players[0] || { name: 'Vinny' }; window.TallyParty && TallyParty.unlock(); window.TallyParty && TallyParty.announce([p.name], voiceOpts()); }
   function vSettings() {
     return topbar('Settings', '', back()) + `<main class="body">
       <div class="lbl">Players</div>
@@ -976,6 +1000,7 @@
       <div class="opt"><span>Winner celebration</span><button class="tog ${S.settings.party !== false ? 'on' : ''}" data-act="party" aria-label="Winner celebration"><i></i></button></div>
       <div class="opt"><span>Cheering sounds</span><button class="tog ${S.settings.partySound !== false ? 'on' : ''}" data-act="partysound" aria-label="Cheering sounds"><i></i></button></div>
       <div class="opt"><span>Announcer says the winner's name</span><button class="tog ${S.settings.partyVoice !== false ? 'on' : ''}" data-act="partyvoice" aria-label="Announcer voice"><i></i></button></div>
+      ${S.settings.partyVoice !== false ? voicePanel() : ''}
       <button class="btn ghost" data-act="partytest">🎉 Try the celebration</button>
       <div class="lbl">Backup</div>
       <p class="muted small">Scores live on this phone. Save a backup file before switching phones.</p>
@@ -1331,7 +1356,9 @@
       case 'party': S.settings.party = S.settings.party === false; save(); render(); break;
       case 'partysound': S.settings.partySound = S.settings.partySound === false; save(); render(); break;
       case 'partyvoice': S.settings.partyVoice = S.settings.partyVoice === false; save(); render(); break;
-      case 'partytest': { const p = S.players[0] || { name: 'You', color: '#d4961b' }; TallyParty.celebrate({ names: [p.name], colors: [p.color], line: 'This is what winning looks like', sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false }); break; }
+      case 'voicetest': testVoice(); break;
+      case 'voicereset': delete S.settings.voiceName; delete S.settings.voiceRate; delete S.settings.voicePitch; save(); render(); testVoice(); break;
+      case 'partytest': { const p = S.players[0] || { name: 'You', color: '#d4961b' }; TallyParty.celebrate({ names: [p.name], colors: [p.color], line: 'This is what winning looks like', sound: S.settings.partySound !== false, voice: S.settings.partyVoice !== false, voiceOpts: voiceOpts() }); break; }
       case 'export': exportBackup(); break;
       case 'newcustom': draft = newDraft(el.dataset.name); draft.from = V.name === 'home' ? 'home' : 'games'; go('custom'); break;
       case 'cstyle': readDraft();
@@ -1362,12 +1389,19 @@
   document.addEventListener('input', e => {
     if (e.target.id === 'cany') { S.settings.colors = Object.assign({}, S.settings.colors, { [colorTab]: e.target.value }); applyTheme(); }
     if (e.target.id === 'search') { query = e.target.value; refreshResults(); }
+    if (e.target.id === 'vrate' || e.target.id === 'vpitch') {
+      const k = e.target.id === 'vrate' ? 'voiceRate' : 'voicePitch', v = +e.target.value;
+      if (Math.abs(v - 1) < .001) delete S.settings[k]; else S.settings[k] = v; save();
+      const lab = $('#' + e.target.id + 'v'); if (lab) lab.textContent = Math.round(v * 100) + '%';
+    }
     if (e.target.dataset.act === 'pname') { const p = player(e.target.dataset.id); if (p && e.target.value.trim()) { p.name = e.target.value.trim(); save(); } }
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'cany') setColor(e.target.value);
     if (e.target.id === 'statgame') { statGame = e.target.value; render(); }
     if (e.target.id === 'imp') importBackup(e.target.files[0]);
+    if (e.target.id === 'vvoice') { if (e.target.value) S.settings.voiceName = e.target.value; else delete S.settings.voiceName; save(); testVoice(); }
+    if (e.target.id === 'vrate' || e.target.id === 'vpitch') testVoice();
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'np' && SH) { e.preventDefault(); SH.on(V.name === 'play' ? 'new' : 'ok'); }
@@ -1512,6 +1546,8 @@
   load();
   if (!S.players.length && !S.history.length && !S.games.length) S.players = [];
   applyTheme();
+  // Phones load their voice list a moment late; refresh the picker when it arrives.
+  if (window.TallyParty) TallyParty.onVoices(() => { if (V.name === 'settings' && !(document.activeElement && document.activeElement.id === 'vvoice')) render(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); if (V.name === 'settings') refreshColors(); });
   render();
   if (!S.players.length) setTimeout(() => { if (!S.players.length) addPlayerSheet(); }, 400);
