@@ -220,6 +220,7 @@
     const app = $('#app');
     const fn = { home: vHome, games: vGames, setup: vSetup, play: vPlay, history: vHistory, past: vPast, stats: vStats, settings: vSettings, custom: vCustom, player: vPlayer }[V.name] || vHome;
     app.innerHTML = fn();
+    if (V.name === 'settings') showVersion();
     document.body.classList.toggle('playing', V.name === 'play');
     wake(V.name === 'play');
     if (V.after) { const f = V.after; V.after = null; f(); }
@@ -1006,7 +1007,7 @@
       <p class="muted small">Scores live on this phone. Save a backup file before switching phones.</p>
       <div class="two"><button class="btn" data-act="export">Save backup</button><label class="btn" for="imp">Restore backup</label></div>
       <input id="imp" type="file" accept=".json,application/json" hidden>
-      <p class="muted small center">Tally · ${TALLY_GAMES.filter(g => !g.hidden).length} games built in · no ads, no account</p>
+      <p class="muted small center">Tally · ${TALLY_GAMES.filter(g => !g.hidden).length} games built in · no ads, no account<span id="appver"></span></p>
     </main>`;
   }
 
@@ -1551,6 +1552,29 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); if (V.name === 'settings') refreshColors(); });
   render();
   if (!S.players.length) setTimeout(() => { if (!S.players.length) addPlayerSheet(); }, 400);
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+  // Updates: check for a new version on open and whenever the app comes back to the front
+  // (iPhones keep the old copy running in the background). When one arrives, reload into it,
+  // but never in the middle of entering scores, typing, or a celebration.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    const hadSW = !!navigator.serviceWorker.controller;
+    let waitingReload = false;
+    const busy = () => !!SH || !!$('#party') || ($('#calc') && !$('#calc').hidden) || V.name === 'custom' ||
+      (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    const reloadWhenFree = () => {
+      if (!busy()) { location.reload(); return; }
+      if (!waitingReload) { waitingReload = true; const iv = setInterval(() => { if (!busy()) { clearInterval(iv); location.reload(); } }, 1500); }
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) reloadWhenFree(); });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const check = () => reg.update().catch(() => { });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      addEventListener('pageshow', check); addEventListener('focus', check);
+    }).catch(() => { });
+  }
+  // Show which version this phone is running, at the bottom of Settings.
+  function showVersion() {
+    const el = $('#appver'); if (!el || !window.caches) return;
+    caches.keys().then(ks => { const n = Math.max(0, ...ks.map(k => +(/^tally-shell-v(\d+)$/.exec(k) || [])[1] || 0)); if (n && $('#appver')) $('#appver').textContent = ' · version ' + n; }).catch(() => { });
+  }
   window.__tally = { compute, get S() { return S; } };
 })();
