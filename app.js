@@ -693,6 +693,17 @@
     const order = g.seats.slice().sort((a, b) => c.s === 'counter' && r.out[a.id] !== r.out[b.id] ? (r.out[a.id] ? 1 : -1) : (c.win === 'low' ? r.totals[a.id] - r.totals[b.id] : r.totals[b.id] - r.totals[a.id]));
     const W = r.winners.map(id => g.seats.find(s => s.id === id)).filter(Boolean);
     const title = c.s === 'wins' ? 'Tonight\'s results' : !W.length ? 'No winner yet' : W.length > 1 ? 'It\'s a tie!' : W[0].name + ' wins';
+    // Party time: the winner's name, confetti, fireworks and a cheering crowd (once per result).
+    const key = g.id + ':' + JSON.stringify(r.totals);
+    if (W.length && S.settings.party !== false && window.TallyParty && !celebrated.has(key) && (r.over || c.s === 'wins' || g.rounds.length || Object.keys(g.cells).length)) {
+      celebrated.add(key);
+      const w0 = W[0], score = r.totals[w0.id];
+      const line = c.n + ' · ' + (c.s === 'wins' ? plural(score, 'win') : fmt(score) + ' ' + (c.s === 'counter' ? (c.unit || 'points') : 'points'));
+      TallyParty.celebrate({ names: W.map(s => s.name), colors: W.map(s => s.color), line, sound: S.settings.partySound !== false, onDone: () => showResults() });
+      return;
+    }
+    showResults();
+    function showResults() {
     openSheet({
       draw: () => `<div class="win">${W.length ? `<div class="avs">${W.map(s => av(s, 52)).join('')}</div>` : ''}<div class="wn">${esc(title)}</div><div class="ws">${esc(c.n)}${r.over && r.why ? ' · ' + esc(r.why) : ''}${['rounds', 'winner', 'calc'].includes(c.s) ? ' · ' + plural(g.rounds.length, 'round') : ''}</div></div>
         <div class="places">${order.map((s, i) => `<div class="place"><span>${i + 1} · ${av(s, 18)} <b>${esc(s.name)}</b>${r.out[s.id] ? ' <span class="muted">out</span>' : ''}</span><span>${c.s === 'wins' ? plural(r.totals[s.id], 'win') : fmt(r.totals[s.id])}${r.roundWins[s.id] && ['rounds', 'winner', 'calc'].includes(c.s) ? `<small> · ${plural(r.roundWins[s.id], 'round')} won</small>` : ''}</span></div>`).join('')}</div>
@@ -704,7 +715,9 @@
         else if (k === 'keep') closeSheet();
       }
     });
+    }
   }
+  const celebrated = new Set();
   function recordBars(g) {
     const ids = g.seats.map(s => s.id), r = compute(g), wins = {};
     ids.forEach(id => wins[id] = 0);
@@ -960,6 +973,9 @@
       <div class="lbl">Colors</div>
       <div id="colors">${colorPanel()}</div>
       <div class="opt"><span>Keep the screen on while playing</span><button class="tog ${S.settings.awake ? 'on' : ''}" data-act="awake" aria-label="Keep screen on"><i></i></button></div>
+      <div class="opt"><span>Winner celebration</span><button class="tog ${S.settings.party !== false ? 'on' : ''}" data-act="party" aria-label="Winner celebration"><i></i></button></div>
+      <div class="opt"><span>Cheering sounds</span><button class="tog ${S.settings.partySound !== false ? 'on' : ''}" data-act="partysound" aria-label="Cheering sounds"><i></i></button></div>
+      <button class="btn ghost" data-act="partytest">🎉 Try the celebration</button>
       <div class="lbl">Backup</div>
       <p class="muted small">Scores live on this phone. Save a backup file before switching phones.</p>
       <div class="two"><button class="btn" data-act="export">Save backup</button><label class="btn" for="imp">Restore backup</label></div>
@@ -1311,6 +1327,9 @@
       case 'cpick': setColor(el.dataset.v); break;
       case 'creset': S.settings.colors = {}; save(); applyTheme(); refreshColors(); toast('Original colors are back'); break;
       case 'awake': S.settings.awake = !S.settings.awake; save(); render(); break;
+      case 'party': S.settings.party = S.settings.party === false; save(); render(); break;
+      case 'partysound': S.settings.partySound = S.settings.partySound === false; save(); render(); break;
+      case 'partytest': { const p = S.players[0] || { name: 'You', color: '#d4961b' }; TallyParty.celebrate({ names: [p.name], colors: [p.color], line: 'This is what winning looks like', sound: S.settings.partySound !== false }); break; }
       case 'export': exportBackup(); break;
       case 'newcustom': draft = newDraft(el.dataset.name); draft.from = V.name === 'home' ? 'home' : 'games'; go('custom'); break;
       case 'cstyle': readDraft();
