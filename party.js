@@ -1,5 +1,5 @@
 // Tally winner celebration: the winner's name pulses in the middle of the screen while
-// confetti falls, fireworks go off, and a crowd cheers and claps.
+// confetti falls, fireworks go off, a victory fanfare plays and everyone claps.
 // Every sound is made on the fly with the Web Audio API, so it works offline with no files.
 (function () {
   'use strict';
@@ -31,51 +31,41 @@
     g.gain.exponentialRampToValueAtTime(0.0001, at + attack + hold + release); return g;
   }
 
-  // A crowd roar: several bands of noise swelling together, plus voices sliding up ("whooo!").
-  function cheer(at) {
-    const len = 4.2;
-    [[700, 1.2, .35], [1300, 1.6, .3], [2200, 2.2, .2], [3400, 3, .1]].forEach(([f, q, vol]) => {
-      const s = noiseSrc(at, len + .2), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-      const g = env(at, vol, .5, 2.4, 1.3);
-      // a slow wobble so it sounds like many people, not a hiss
-      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = rnd(3, 6); lg.gain.value = vol * .35;
-      lfo.connect(lg); lg.connect(g.gain); lfo.start(at); lfo.stop(at + len);
-      s.connect(bp); bp.connect(g); g.connect(master);
+  // A trumpet-style victory fanfare: "ta-da-da-DAAAA!" ending on a big major chord.
+  function brass(freq, t, dur, vol, vibrato) {
+    const out = env(t, vol, .03, Math.max(.01, dur - .2), .25);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(freq * 5, t + .06); lp.frequency.exponentialRampToValueAtTime(freq * 2.8, t + .3);
+    [-5, 5].forEach(cents => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = cents;
+      if (vibrato) { const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 5.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(freq * .012, t + .5); v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur + .3); }
+      o.connect(lp); o.start(t); o.stop(t + dur + .3);
     });
-    for (let i = 0; i < 9; i++) {
-      const t = at + rnd(.1, 2.6), o = ctx.createOscillator(), f = ctx.createBiquadFilter(), base = rnd(260, 520);
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * rnd(1.5, 2.1), t + rnd(.35, .6));
-      o.frequency.exponentialRampToValueAtTime(base * rnd(1.1, 1.4), t + rnd(.9, 1.3));
-      f.type = 'bandpass'; f.frequency.value = rnd(900, 1500); f.Q.value = 2.5;
-      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = rnd(5, 7); vg.gain.value = base * .03; vib.connect(vg); vg.connect(o.frequency);
-      const g = env(t, rnd(.025, .05), .08, rnd(.4, .8), .45);
-      o.connect(f); f.connect(g); g.connect(master); o.start(t); vib.start(t); o.stop(t + 1.6); vib.stop(t + 1.6);
-    }
+    lp.connect(out); out.connect(master);
   }
-  // Clapping: lots of quick, slightly different claps from different "hands".
-  function clapping(at, seconds) {
-    const n = Math.round(seconds * 16);
+  function fanfare(at) {
+    const G4 = 392, C5 = 523.25, E5 = 659.25, G5 = 783.99, C4 = 261.63;
+    brass(G4, at, .13, .09); brass(C5, at + .15, .13, .09); brass(E5, at + .30, .13, .09); brass(G5, at + .45, .24, .1);
+    [C4, C5, E5, G5].forEach(f => brass(f, at + .75, 1.6, f === C4 ? .07 : .06, true));
+  }
+  // Applause: a soft bed of "rain" plus lots of individual claps from different hands.
+  function applause(at, seconds) {
+    const bed = noiseSrc(at, seconds + .5), bp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = .5; lp.type = 'lowpass'; lp.frequency.value = 5000;
+    const bg = env(at, .07, .4, seconds - 1.6, 1.4); bed.connect(bp); bp.connect(lp); lp.connect(bg); bg.connect(master);
+    const n = Math.round(seconds * 26);
     for (let i = 0; i < n; i++) {
-      const t = at + rnd(0, seconds), s = noiseSrc(t, .12), bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = rnd(1000, 2400); bp.Q.value = rnd(.8, 1.6);
-      const fade = Math.min(1, (at + seconds - t) / 1.2);
-      const g = env(t, rnd(.12, .3) * fade + .01, .002, .004, rnd(.04, .08));
-      s.connect(bp); bp.connect(g); g.connect(master);
+      const t = at + rnd(0, seconds), s = noiseSrc(t, .1), f = ctx.createBiquadFilter(), soft = ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = rnd(900, 2000); f.Q.value = rnd(.8, 1.3); soft.type = 'lowpass'; soft.frequency.value = 4500;
+      const fade = Math.min(1, (at + seconds - t) / 1.4, (t - at) / .4 + .3);
+      const g = env(t, rnd(.05, .13) * fade + .005, .002, .003, rnd(.05, .09));
+      s.connect(f); f.connect(soft); soft.connect(g); g.connect(master);
     }
   }
-  // A firework: a low boom, then crackles.
+  // A soft, distant firework thump.
   function boom(at) {
-    const s = noiseSrc(at, 1.2), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, at); lp.frequency.exponentialRampToValueAtTime(120, at + .8);
-    const g = env(at, .7, .01, .03, .9); s.connect(lp); lp.connect(g); g.connect(master);
-    for (let i = 0; i < 14; i++) {
-      const t = at + rnd(.15, .9), c = noiseSrc(t, .05), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-      const cg = env(t, rnd(.05, .15), .001, .002, .03); c.connect(hp); hp.connect(cg); cg.connect(master);
-    }
-  }
-  // A quick rising whistle before each burst.
-  function whistle(at, dur) {
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(700, at); o.frequency.exponentialRampToValueAtTime(2200, at + dur);
-    const g = env(at, .03, .05, dur - .1, .05); o.connect(g); g.connect(master); o.start(at); o.stop(at + dur + .1);
+    const s = noiseSrc(at, 1), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(320, at); lp.frequency.exponentialRampToValueAtTime(70, at + .7);
+    const g = env(at, rnd(.22, .32), .015, .02, .8); s.connect(lp); lp.connect(g); g.connect(master);
   }
 
   // ───── visuals ─────
@@ -111,13 +101,13 @@
     const burst = (x, y, c) => {
       const n = 70, c2 = pick();
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rnd(-.05, .05), sp = rnd(2, 6.5); sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: rnd(.011, .02), c: Math.random() < .7 ? c : c2 }); }
-      if (sound && ctx) boom(ctx.currentTime + .02);
+      if (sound && ctx && Math.random() < .65) boom(ctx.currentTime + .02);
     };
 
     const sound = opt.sound !== false;
     if (sound) {
       unlock();
-      if (ctx) { const t = ctx.currentTime + .05; cheer(t); clapping(t + .4, 4.5); }
+      if (ctx) { const t = ctx.currentTime + .05; fanfare(t); applause(t + 1, 4.5); }
     }
     if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
 
@@ -132,7 +122,7 @@
       if (!reduce) {
         // keep confetti coming for a few seconds, fireworks for about 7
         if (t > confettiLeft * 900 - 2700 && confettiLeft > 0 && t < 4000) { addConfetti(40); confettiLeft--; }
-        if (t < 7000 && t > nextRocket) { launch(); nextRocket = t + rnd(450, 900); if (sound && ctx) whistle(ctx.currentTime, .55); }
+        if (t < 7000 && t > nextRocket) { launch(); nextRocket = t + rnd(450, 900); }
         for (let i = rockets.length - 1; i >= 0; i--) {
           const k = rockets[i]; k.y += k.vy; k.vy *= .985;
           cx.fillStyle = '#fff6d6'; cx.beginPath(); cx.arc(k.x, k.y, 2.4, 0, 7); cx.fill();
