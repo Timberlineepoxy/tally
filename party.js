@@ -19,7 +19,40 @@
       }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (e) { ctx = null; }
+    // iPhones also only let a page talk after a tap: say nothing once to wake the voice up.
+    try {
+      if (!voiceReady && window.speechSynthesis) {
+        voiceReady = true;
+        const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+      }
+    } catch (e) {}
   }
+  let voiceReady = false;
+
+  // The announcer: the phone's built-in voice says "Vinny wins!", pitched up and excited.
+  function pickVoice() {
+    const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    const en = vs.filter(v => /^en[-_]/i.test(v.lang));
+    const fav = ['Aaron', 'Fred', 'Samantha', 'Google US English', 'Microsoft Guy', 'Microsoft Mark', 'Microsoft Zira', 'Alex'];
+    for (const n of fav) { const v = en.find(x => x.name.indexOf(n) === 0); if (v) return v; }
+    return en.find(v => /en[-_]US/i.test(v.lang)) || en[0] || null;
+  }
+  function announce(names) {
+    if (!window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      const who = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+      const say = (text, rate, pitch) => {
+        const u = new SpeechSynthesisUtterance(text);
+        const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+        u.volume = 1; u.rate = rate; u.pitch = pitch; speechSynthesis.speak(u);
+      };
+      // Game-show style: a slow, deep build-up, a beat of silence, then the name.
+      say(names.length > 1 ? 'And the winners are...' : 'And the winner is...', 0.85, 0.8);
+      say(who + '!', 0.8, 1.0);
+    } catch (e) {}
+  }
+  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
 
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -109,6 +142,8 @@
       unlock();
       if (ctx) { const t = ctx.currentTime + .05; fanfare(t); applause(t + 1, 4.5); }
     }
+    // The announcer comes in on the big final chord of the fanfare.
+    if (opt.voice !== false) voiceTimer = setTimeout(() => announce(opt.names), sound && ctx ? 800 : 300);
     if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
 
     alive = true;
@@ -156,8 +191,10 @@
       if (opt.onDone) opt.onDone();
     });
   }
+  let voiceTimer = 0;
   function stop() {
     alive = false; cancelAnimationFrame(raf);
+    clearTimeout(voiceTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     const old = document.getElementById('party'); if (old) old.remove();
   }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
